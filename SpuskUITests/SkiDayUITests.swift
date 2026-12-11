@@ -28,9 +28,10 @@ final class SkiDayUITests: XCTestCase {
 
         ride(5, speed: 0, climb: 0)
         ride(20, speed: 5, climb: 2)
+        ride(15, speed: 0, climb: 0)
         ride(40, speed: 12, climb: -3, turnEvery: 5)
         shot("3-run")
-        ride(5, speed: 0, climb: 0)
+        ride(15, speed: 0, climb: 0)
         ride(25, speed: 5, climb: 2.5)
         XCTAssertEqual(title.label, "Спуск 1 · последний")
         XCTAssertEqual(try main(), 43.2, accuracy: 2)
@@ -38,8 +39,9 @@ final class SkiDayUITests: XCTestCase {
 
         // the second run with the phone in the pocket
         XCUIDevice.shared.press(.home)
+        ride(15, speed: 0, climb: 0)
         ride(30, speed: 20, climb: -4, turnEvery: 10)
-        ride(5, speed: 0, climb: 0)
+        ride(15, speed: 0, climb: 0)
         ride(25, speed: 5, climb: 2.5)
         app.activate()
         XCTAssertTrue(title.waitForExistence(timeout: 10))
