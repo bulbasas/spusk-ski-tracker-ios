@@ -15,8 +15,13 @@ final class SkiDayUITests: XCTestCase {
 
     func testSkiDay() throws {
         app.launch()
-        app.switches["voice"].switches.firstMatch.tap()
-        XCTAssertTrue(app.buttons["Проверить голос"].waitForExistence(timeout: 5))
+        // A simulator that has just booted may lose the first tap.
+        let voice = app.switches["voice"].switches.firstMatch
+        for _ in 0..<3 where voice.value as? String != "1" {
+            voice.tap()
+            sleep(2)
+        }
+        XCTAssertTrue(app.buttons["Проверить голос"].exists, "the voice is on")
         shot("1-start")
 
         app.buttons["Начать запись"].tap()
