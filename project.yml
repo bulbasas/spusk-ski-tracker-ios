@@ -36,6 +36,7 @@ targets:
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIRequiresFullScreen: true
         # location: the recording goes on with the screen locked; audio: the voice works there too.
         UIBackgroundModes: [location, audio]
         NSLocationWhenInUseUsageDescription: "По GPS «Спуск» записывает трек и считает скорость, в том числе с погашенным экраном, пока идёт запись. Трек остаётся в телефоне."
