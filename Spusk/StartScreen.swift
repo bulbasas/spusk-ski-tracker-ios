@@ -25,6 +25,7 @@ struct StartScreen: View {
                         Text("Говорить скорость после спуска")
                         Text("Средняя и максимальная, когда начался подъём")
                     }
+                    .accessibilityIdentifier("voice")
                     if voice {
                         Toggle("И число поворотов", isOn: $voiceTurns)
                         if Announcer.hasVoice {

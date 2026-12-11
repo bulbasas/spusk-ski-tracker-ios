@@ -15,15 +15,15 @@ final class SkiDayUITests: XCTestCase {
 
     func testSkiDay() throws {
         app.launch()
-        app.switches["Говорить скорость после спуска"].switches.firstMatch.tap()
+        app.switches["voice"].switches.firstMatch.tap()
         XCTAssertTrue(app.buttons["Проверить голос"].waitForExistence(timeout: 5))
         shot("1-start")
 
         app.buttons["Начать запись"].tap()
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.element(boundBy: 1)
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Allow While Using App"]
         XCTAssertTrue(allow.waitForExistence(timeout: 20), "iOS asks for the location")
         shot("2-permission")
-        allow.tap() // Allow While Using App
+        allow.tap()
         XCTAssertTrue(title.waitForExistence(timeout: 10))
 
         ride(5, speed: 0, climb: 0)
