@@ -56,8 +56,11 @@ final class SkiDayUITests: XCTestCase {
         app.staticTexts["максимальная"].tap()
         XCTAssertEqual(try main(), 72, accuracy: 4)
         shot("5-max-speed")
-        app.swipeDown(velocity: .slow)
+        drag(from: 0.5, to: 0.6)
+        XCTAssertTrue(app.staticTexts["Перепад"].waitForExistence(timeout: 5), "a swipe down opens the next row")
         shot("6-swiped")
+        drag(from: 0.6, to: 0.5)
+        XCTAssertTrue(app.staticTexts["Скорость"].waitForExistence(timeout: 5), "a swipe up goes back")
 
         // closed from the app switcher in the middle of the recording
         app.terminate()
@@ -79,6 +82,12 @@ final class SkiDayUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["Начать запись"].waitForExistence(timeout: 10))
         shot("9-history")
+    }
+
+    /// Heights are parts of the screen.
+    private func drag(from: Double, to: Double) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)))
     }
 
     private var title: XCUIElement { app.staticTexts["title"] }
