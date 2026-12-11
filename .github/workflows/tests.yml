@@ -1,0 +1,45 @@
+# The algorithms, then a simulated ski day in the simulator. No signing, no secrets.
+name: tests
+
+on:
+  push:
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash -eo pipefail {0}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Algorithms
+        run: swift test --package-path SpuskCore
+      - run: brew install xcodegen && xcodegen generate
+      - name: Ski day in the simulator
+        run: |
+          xcrun simctl boot "iPhone 17"
+          xcodebuild test -project Spusk.xcodeproj -scheme Spusk -destination "platform=iOS Simulator,name=iPhone 17" \
+            -derivedDataPath build/dd -resultBundlePath build/tests.xcresult | tee build.log | xcbeautify --renderer github-actions
+      - name: What the app wrote to the log
+        if: always()
+        run: |
+          xcrun simctl spawn booted log show --last 15m --info --style compact --predicate 'subsystem == "app.spusk"' | tail -n 60 || true
+          xcrun xcresulttool export attachments --path build/tests.xcresult --output-path build/screens || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tests
+          path: |
+            build.log
+            build/screens

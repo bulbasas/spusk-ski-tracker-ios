@@ -1,0 +1,50 @@
+# Sends the iPhone app to TestFlight: Actions > testflight > Run workflow, or `gh workflow run testflight`.
+# Started only by hand and only from main. Forks and pull requests never see the secrets of the environment "testflight".
+name: testflight
+
+on:
+  workflow_dispatch:
+    inputs:
+      changelog:
+        description: "What to test"
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency: testflight
+
+jobs:
+  upload:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    environment: testflight
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash -eo pipefail {0}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: swift test --package-path SpuskCore
+      - run: brew install xcodegen
+      - name: Build, sign, upload
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          DIST_CERT_ID: ${{ secrets.DIST_CERT_ID }}
+          DIST_P12: ${{ secrets.DIST_P12 }}
+          DIST_P12_PASSWORD: ${{ secrets.DIST_P12_PASSWORD }}
+          DIST_P12_PATH: ${{ runner.temp }}/dist.p12
+          BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+          CHANGELOG: ${{ inputs.changelog }}
+          FASTLANE_SKIP_UPDATE_CHECK: "1"
+          LC_ALL: en_US.UTF-8
+        run: |
+          base64 -d <<< "$DIST_P12" > "$DIST_P12_PATH"
+          fastlane beta
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/dist.p12"

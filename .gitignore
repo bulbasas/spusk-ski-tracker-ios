@@ -1,0 +1,18 @@
+# Made by XcodeGen, Xcode and fastlane
+*.xcodeproj/
+Spusk/Info.plist
+build/
+.build/
+.swiftpm/
+xcuserdata/
+.DS_Store
+fastlane/report.xml
+# Keys and certificates live only in the GitHub environment "testflight"
+*.p8
+*.p12
+*.cer
+*.key
+*.csr
+*.mobileprovision
+*.ipa
+/.claude/
