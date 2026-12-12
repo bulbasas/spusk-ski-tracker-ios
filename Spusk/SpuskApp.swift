@@ -21,7 +21,7 @@ struct SpuskApp: App {
 
 private struct RootView: View {
     @Environment(Recorder.self) private var recorder
-    @State private var path: [Session] = []
+    @State private var path = NavigationPath()
 
     var body: some View {
         if let state = recorder.state {
@@ -32,12 +32,18 @@ private struct RootView: View {
             NavigationStack(path: $path) {
                 StartScreen()
                     .navigationDestination(for: Session.self) { SessionScreen(session: $0) }
+                    .navigationDestination(for: Route.self) { _ in SeasonScreen() }
             }
             .onAppear {
                 guard let session = recorder.finished else { return }
                 recorder.finished = nil
-                path = [session]
+                path = NavigationPath([session])
             }
         }
     }
+}
+
+/// Screens that are opened without a value.
+enum Route {
+    case season
 }

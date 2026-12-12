@@ -8,11 +8,14 @@ struct Session: Hashable, Identifiable {
     let endedAt: Int64
     let liftMs: Int64
     let runs: [RunStats]
+    let hidden: [Int64]   // start times of the runs that the user removed
+    let rides: Int        // rides in a car or a bus that were left out
 
     var id: URL { file }
     var name: String { file.deletingPathExtension().lastPathComponent }
+    var stats: DayStats { DayStats(start: startedAt, runs: runs) }
 
-    static func == (a: Session, b: Session) -> Bool { a.file == b.file }
+    static func == (a: Session, b: Session) -> Bool { a.file == b.file && a.runs == b.runs }
     func hash(into hasher: inout Hasher) { hasher.combine(file) }
 
     /// Makes a GPX file to send it somewhere.
@@ -25,11 +28,17 @@ struct Session: Hashable, Identifiable {
 
 enum Sessions {
     private struct Summary: Codable {
+        var version: Int?
         var start: Int64
         var end: Int64
         var liftMs: Int64
         var runs: [RunStats]
+        var hidden: [Int64]?
+        var rides: Int?
     }
+
+    /// Of the way the runs are counted: an older summary is counted again. 2: rides are left out.
+    private static let version = 2
 
     private static let folder: URL = {
         var url = URL.applicationSupportDirectory.appending(path: "tracks", directoryHint: .isDirectory)
@@ -52,11 +61,16 @@ enum Sessions {
         set { UserDefaults.standard.set(newValue?.lastPathComponent, forKey: "active") }
     }
 
-    static func newFile() throws -> URL {
+    /// Tracks are named by the time they began.
+    private static let stamp: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd_HH-mm-ss"
-        let url = folder.appending(path: f.string(from: .now) + ".csv")
+        return f
+    }()
+
+    static func newFile() throws -> URL {
+        let url = folder.appending(path: stamp.string(from: .now) + ".csv")
         try Data((TrackFormat.header + "\n").utf8).write(to: url)
         return url
     }
@@ -65,24 +79,47 @@ enum Sessions {
         TrackFormat.read((try? String(contentsOf: file, encoding: .utf8)) ?? "")
     }
 
-    static func list() -> [Session] {
+    /// The finished tracks, the newest first.
+    static var files: [URL] {
         let current = active?.lastPathComponent
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         return files.filter { $0.pathExtension == "csv" && $0.lastPathComponent != current }
             .sorted { $0.lastPathComponent > $1.lastPathComponent }
-            .compactMap(load)
     }
 
-    /// Computes the runs from the track and stores them. Nil when the track has no GPS fixes.
-    static func summarize(_ file: URL) -> Session? {
-        let samples = read(file)
-        guard let first = samples.first, let last = samples.last else { return nil }
-        let detector = RunDetector()
-        samples.forEach(detector.add)
-        detector.finish()
-        let summary = Summary(start: first.t, end: last.t, liftMs: detector.liftMs, runs: detector.runs)
+    static func list() -> [Session] { files.compactMap(load) }
+
+    /// Counts the runs from the track and stores them. Nil when the track has no GPS fixes.
+    static func summarize(_ file: URL, hidden: [Int64] = []) -> Session? {
+        guard let day = Day(read(file), hidden: Set(hidden)) else { return nil }
+        let summary = Summary(
+            version: version, start: day.start, end: day.end, liftMs: day.liftMs, runs: day.runs, hidden: hidden,
+            rides: day.rides
+        )
         try? JSONEncoder().encode(summary).write(to: summaryFile(file))
         return session(file, summary)
+    }
+
+    /// Adds tracks of this app and GPX files of other apps to the history. Returns how many were new.
+    static func add(_ files: [URL]) -> Int {
+        var starts = Self.files.compactMap { stamp.date(from: $0.deletingPathExtension().lastPathComponent) }
+        var added = 0
+        for file in files {
+            let allowed = file.startAccessingSecurityScopedResource()
+            defer { if allowed { file.stopAccessingSecurityScopedResource() } }
+            guard let text = try? String(contentsOf: file, encoding: .utf8) else { continue }
+            let samples = file.pathExtension.lowercased() == "csv" ? TrackFormat.read(text) : TrackFormat.fromGPX(text)
+            guard let first = samples.first else { continue }
+            // The file is named a little before the first fix, so the same day is one that began within ten minutes.
+            let start = Date(ms: first.t)
+            if starts.contains(where: { abs($0.timeIntervalSince(start)) < 600 }) { continue }
+            let lines = [TrackFormat.header] + samples.map(TrackFormat.line)
+            let url = folder.appending(path: stamp.string(from: start) + ".csv")
+            guard (try? Data((lines.joined(separator: "\n") + "\n").utf8).write(to: url)) != nil else { continue }
+            starts.append(start)
+            added += 1
+        }
+        return added
     }
 
     static func delete(_ session: Session) {
@@ -93,11 +130,14 @@ enum Sessions {
     private static func load(_ file: URL) -> Session? {
         guard let data = try? Data(contentsOf: summaryFile(file)),
               let summary = try? JSONDecoder().decode(Summary.self, from: data) else { return summarize(file) }
-        return session(file, summary)
+        return summary.version == version ? session(file, summary) : summarize(file, hidden: summary.hidden ?? [])
     }
 
     private static func session(_ file: URL, _ s: Summary) -> Session {
-        Session(file: file, startedAt: s.start, endedAt: s.end, liftMs: s.liftMs, runs: s.runs)
+        Session(
+            file: file, startedAt: s.start, endedAt: s.end, liftMs: s.liftMs, runs: s.runs, hidden: s.hidden ?? [],
+            rides: s.rides ?? 0
+        )
     }
 
     private static func summaryFile(_ track: URL) -> URL {

@@ -1,6 +1,7 @@
 import CoreMotion
 import SpuskCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct StartScreen: View {
     @Environment(Recorder.self) private var recorder
@@ -9,6 +10,8 @@ struct StartScreen: View {
     @AppStorage("voiceTurns") private var voiceTurns = false
     @State private var sessions: [Session] = []
     @State private var announcer = Announcer()
+    @State private var importing = false
+    @State private var imported: Int?
 
     var body: some View {
         @Bindable var recorder = recorder
@@ -46,6 +49,21 @@ struct StartScreen: View {
                     }
                     .buttonStyle(.plain)
                 }
+                if let season = Season.all(sessions.map(\.stats)).first {
+                    NavigationLink(value: Route.season) {
+                        Panel {
+                            HStack {
+                                Text("Сезон \(season.name)").fontWeight(.medium).foregroundStyle(Color.blueAccent)
+                                Spacer()
+                                Image(systemName: "chevron.right").foregroundStyle(Color.dim)
+                            }
+                            Text("\(Format.days(season.days)) · \(Format.int(season.totals.vertical)) м · макс \(Format.speed(season.totals.maxSpeed)) км/ч")
+                                .font(.subheadline).foregroundStyle(Color.dim)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("season")
+                }
                 ForEach(sessions) { s in
                     NavigationLink(value: s) {
                         Panel {
@@ -56,18 +74,55 @@ struct StartScreen: View {
                     }
                     .buttonStyle(.plain)
                 }
+                transfer
             }
             .padding(.horizontal, 16)
         }
         .background(.black)
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { sessions = Sessions.list() }
+        .fileImporter(isPresented: $importing, allowedContentTypes: Self.tracks, allowsMultipleSelection: true) { picked in
+            guard case .success(let files) = picked else { return }
+            imported = Sessions.add(files)
+            sessions = Sessions.list()
+        }
+        .alert(imported.map { $0 > 0 ? "Добавлено записей: \($0)" : "Новых записей нет" } ?? "", isPresented: wasImported) {
+            Button("Хорошо", role: .cancel) {}
+        } message: {
+            Text(imported == 0 ? "В файлах нет трека со временем, или эти дни уже есть в истории." : "Спуски посчитаны заново по треку.")
+        }
         .alert("Нужна точная геолокация", isPresented: $recorder.needsPermission) {
             Button("Открыть настройки", action: openSettings)
             Button("Отмена", role: .cancel) {}
         } message: {
             Text("Без неё скорость не измерить. В настройках приложения откройте «Геопозиция», выберите «При использовании» и включите «Точная геопозиция».")
         }
+    }
+
+    /// There is no cloud, so the history moves to another phone by hand.
+    private var transfer: some View {
+        Panel {
+            Text("Треки хранятся только в этом телефоне. Сохраните их перед сменой телефона. Импорт принимает их обратно, а ещё GPX из других приложений.")
+                .font(.subheadline).foregroundStyle(Color.dim)
+            HStack(spacing: 12) {
+                ShareLink(items: sessions.map(\.file)) {
+                    Text("Сохранить все")
+                        .foregroundStyle(Color.blueAccent)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Color.blueAccent.opacity(0.2), in: Capsule())
+                }
+                .disabled(sessions.isEmpty)
+                Pill(color: .blueAccent) { importing = true } label: { Text("Импорт").foregroundStyle(Color.blueAccent) }
+            }
+            .frame(height: 48)
+        }
+    }
+
+    /// Tracks of this app are CSV. GPX has no type of its own in iOS.
+    private static let tracks = [UTType.commaSeparatedText, .xml, UTType(filenameExtension: "gpx") ?? .xml]
+
+    private var wasImported: Binding<Bool> {
+        Binding { imported != nil } set: { if !$0 { imported = nil } }
     }
 
     private func openSettings() {

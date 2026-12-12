@@ -1,12 +1,14 @@
 import SpuskCore
 import SwiftUI
 
-/// A finished recording: totals, the list of runs, GPX export.
+/// A finished recording, seen four ways: cards, a table, the map and the charts. GPX export.
 struct SessionScreen: View {
-    let session: Session
+    @State var session: Session
 
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("dayView") private var view = DayView.cards
     @State private var gpx: URL?
+    @State private var track: TrackData?
     @State private var confirm = false
 
     var body: some View {
@@ -18,8 +20,27 @@ struct SessionScreen: View {
                         .font(.subheadline).foregroundStyle(Color.dim)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                totals
-                ForEach(session.runs.reversed()) { RunPanel(run: $0) }
+                Picker("Вид", selection: $view) {
+                    ForEach(DayView.allCases, id: \.self) { Text($0.rawValue) }
+                }
+                .pickerStyle(.segmented)
+                switch view {
+                case .cards: cards
+                case .table:
+                    NumberTable(runs: session.runs)
+                    TableNote(text: "Σ — всего за день, ⌀ — в среднем за спуск. Скорость в км/ч, без остановок.")
+                case .map:
+                    if let track { TrackMap(parts: track.parts) } else { ProgressView().frame(height: 440) }
+                case .chart:
+                    if let track {
+                        ProfileCharts(points: track.profile, runs: session.runs)
+                    } else {
+                        ProgressView().frame(height: 440)
+                    }
+                }
+                if session.rides > 0 {
+                    TableNote(text: "Поездка на машине или автобусе не считается спуском.")
+                }
                 HStack(spacing: 12) {
                     ShareLink(item: gpx ?? session.file) {
                         Text("Отправить GPX")
@@ -37,9 +58,12 @@ struct SessionScreen: View {
         }
         .background(.black)
         .navigationBarTitleDisplayMode(.inline)
-        .task {
+        .task(id: session.runs) {
+            // again after a run is removed: the map colours only the runs
             let session = session
-            gpx = await Task.detached { try? session.gpx() }.value
+            let made = await Task.detached { (try? session.gpx(), TrackData(session)) }.value
+            gpx = made.0
+            track = made.1
         }
         .alert("Удалить запись?", isPresented: $confirm) {
             Button("Удалить", role: .destructive) {
@@ -52,27 +76,52 @@ struct SessionScreen: View {
         }
     }
 
-    private var totals: some View {
-        let runs = session.runs
-        let km = Format.distance(runs.sum(\.distance))
-        return Panel {
-            Text(Format.runs(runs.count)).font(.title2.weight(.semibold))
-            row("speedometer", .speed, Format.speed(runs.map(\.maxSpeed).max() ?? 0) + " км/ч", "максимальная")
-            row("arrow.down", .vertical, Format.int(runs.sum(\.vertical)) + " м", "перепад всех спусков")
-            row("arrow.right", .blueAccent, "\(km.text) \(km.unit)", "длина всех спусков")
-            row("point.bottomleft.forward.to.point.topright.scurvepath", .turns, String(runs.sum(\.turns)), "повороты")
-            row("clock", .time, Format.time(runs.sum(\.movingMs)), "на спусках")
-            row("clock", .time, Format.time(session.liftMs), "на подъёмах")
+    @ViewBuilder private var cards: some View {
+        let all = Totals(session.runs)
+        Panel {
+            Text(Format.runs(all.runs)).font(.title2.weight(.semibold))
+            StatRow("speedometer", .speed, Format.speed(all.maxSpeed) + " км/ч", "максимальная")
+            StatRow("arrow.down", .vertical, Format.int(all.vertical) + " м", "перепад всех спусков")
+            StatRow("arrow.right", .blueAccent, Format.km(all.distance) + " км", "длина всех спусков")
+            StatRow("point.bottomleft.forward.to.point.topright.scurvepath", .turns, String(all.turns), "повороты")
+            StatRow("clock", .time, Format.time(all.movingMs), "на спусках")
+            StatRow("clock", .time, Format.time(session.liftMs), "на подъёмах")
+        }
+        ForEach(session.runs.reversed()) { run in
+            RunPanel(run: run).contextMenu {
+                Button("Не считать спуск", systemImage: "eye.slash") { count(without: session.hidden + [run.start]) }
+            }
+        }
+        if session.hidden.isEmpty {
+            TableNote(text: "Лишний спуск можно убрать: нажмите на него и подержите.")
+        } else {
+            Button("Вернуть убранные спуски: \(session.hidden.count)") { count(without: []) }
+                .padding(.vertical, 6)
         }
     }
 
-    private func row(_ icon: String, _ color: Color, _ text: String, _ label: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon).font(.system(size: 17, weight: .semibold)).frame(width: 24)
-            Text(text).font(.title3.weight(.semibold).monospacedDigit())
-            Text(label).font(.subheadline).foregroundStyle(Color.dim)
-        }
-        .foregroundStyle(color)
+    /// The track stays as it is, only the summary changes, so a removed run can come back.
+    private func count(without hidden: [Int64]) {
+        if let counted = Sessions.summarize(session.file, hidden: hidden) { session = counted }
+    }
+}
+
+private enum DayView: String, CaseIterable {
+    case cards = "Спуски"
+    case table = "Таблица"
+    case map = "Карта"
+    case chart = "График"
+}
+
+/// What the map and the charts draw, made from the track once.
+private struct TrackData {
+    let parts: [TrackPart]
+    let profile: [ProfilePoint]
+
+    init(_ session: Session) {
+        let samples = Sessions.read(session.file)
+        parts = Track.parts(samples, runs: session.runs)
+        profile = Track.profile(samples)
     }
 }
 

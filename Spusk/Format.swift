@@ -14,6 +14,8 @@ enum Format {
         m < 1000 ? (int(m), "м") : (String(format: "%.2f", locale: ru, m / 1000), "км")
     }
 
+    static func km(_ m: Double) -> String { String(format: "%.2f", locale: ru, m / 1000) }
+
     /// 4:08, 2:45:08.
     static func time(_ ms: Int64) -> String {
         let s = ms / 1000
@@ -22,14 +24,20 @@ enum Format {
             : String(format: "%lld:%02lld:%02lld", s / 3600, s / 60 % 60, s % 60)
     }
 
-    static func clock(_ t: Int64) -> String { clockFormat.string(from: date(t)) }
-    static func day(_ t: Int64) -> String { dayFormat.string(from: date(t)) }
+    static func clock(_ t: Int64) -> String { clockFormat.string(from: Date(ms: t)) }
+    static func day(_ t: Int64) -> String { dayFormat.string(from: Date(ms: t)) }
+    /// 12 декабря.
+    static func dayMonth(_ t: Int64) -> String { dayMonthFormat.string(from: Date(ms: t)) }
+    /// 12.12.
+    static func numeric(_ t: Int64) -> String { numericFormat.string(from: Date(ms: t)) }
     static func turns(_ n: Int) -> String { "\(n) \(plural(n, "поворот", "поворота", "поворотов"))" }
     static func runs(_ n: Int) -> String { "\(n) \(plural(n, "спуск", "спуска", "спусков"))" }
+    static func days(_ n: Int) -> String { "\(n) \(plural(n, "день", "дня", "дней"))" }
 
-    private static func date(_ t: Int64) -> Date { Date(timeIntervalSince1970: Double(t) / 1000) }
     private static let clockFormat = formatter("HH:mm")
     private static let dayFormat = formatter("d MMMM yyyy, EEEE")
+    private static let dayMonthFormat = formatter("d MMMM")
+    private static let numericFormat = formatter("dd.MM")
 
     private static func formatter(_ format: String) -> DateFormatter {
         let f = DateFormatter()

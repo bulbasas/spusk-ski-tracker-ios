@@ -26,6 +26,10 @@ extension Int64 {
 
 extension Date {
     var ms: Int64 { Int64(timeIntervalSince1970 * 1000) }
+
+    init(ms: Int64) {
+        self.init(timeIntervalSince1970: Double(ms) / 1000)
+    }
 }
 
 /// Records the track with the screen locked: GPS once a second, barometer and gyroscope.
@@ -54,7 +58,9 @@ final class Recorder: NSObject, CLLocationManagerDelegate {
     @ObservationIgnored private var writer: FileHandle?
     @ObservationIgnored private var live = false      // false while an interrupted track is being read again
     @ObservationIgnored private var since: Int64 = 0  // older fixes come from the cache of iOS
-    @ObservationIgnored private var detector = RunDetector()
+    @ObservationIgnored private var detector = DayDetector()
+    @ObservationIgnored private var leftAt: Sample?   // where the first ride after the last run began
+    @ObservationIgnored private var record = 0.0      // the top speed of the season, m/s; 0 on its first day
     @ObservationIgnored private var turns = TurnCounter()
     @ObservationIgnored private var turnsBefore = 0   // counted before the recording was interrupted
     @ObservationIgnored private var hasBarometer = false
@@ -64,6 +70,7 @@ final class Recorder: NSObject, CLLocationManagerDelegate {
     @ObservationIgnored private var speed = 0.0
 
     private static let turnSpeed = 2.0 // m/s
+    private static let homeDistance = 8000.0 // m: a ride that far after the skiing is the way home
 
     override init() {
         super.init()
@@ -104,7 +111,10 @@ final class Recorder: NSObject, CLLocationManagerDelegate {
 
     private func begin(_ interrupted: URL?) {
         guard state == nil else { return }
-        detector = RunDetector { [unowned self] in if live { announce($0) } }
+        detector = DayDetector { [unowned self] in if live { announce($0) } }
+        leftAt = nil
+        let seasons = Season.all(Sessions.list().map(\.stats))
+        record = seasons.first { $0.year == Season.year(of: .nowMs) }?.fastest?.value ?? 0
         turns = TurnCounter()
         turnsBefore = 0
         pressure = nil
@@ -222,6 +232,9 @@ final class Recorder: NSObject, CLLocationManagerDelegate {
             log.error("cannot write the track: \(error)")
         }
         detector.add(sample)
+        // A forgotten recording: the phone is going home in a car.
+        if detector.vehicle.riding { leftAt = leftAt ?? detector.vehicle.origin }
+        let gone = leftAt.map { !detector.runs.isEmpty && haversine($0, sample) > Self.homeDistance } ?? false
         if sample.acc <= RunDetector.maxAccuracy, l.verticalAccuracy > 0 {
             let before = s.altitude ?? sample.alt
             s.altitude = before + 0.2 * (sample.alt - before)
@@ -229,6 +242,11 @@ final class Recorder: NSObject, CLLocationManagerDelegate {
         s.speed = speed
         s.lastFixAt = .nowMs
         state = withRuns(s)
+        if gone {
+            log.notice("gone home: the recording stops")
+            if Settings.voice { announcer.say("Запись остановлена: вы уехали с горы.") }
+            stop()
+        }
     }
 
     private func withRuns(_ s: TrackState) -> TrackState {
@@ -242,6 +260,9 @@ final class Recorder: NSObject, CLLocationManagerDelegate {
 
     private func announce(_ run: RunStats) {
         log.notice("run \(run.number) finished: avg \(run.avgSpeed) max \(run.maxSpeed) vertical \(run.vertical) turns \(run.turns)")
-        if Settings.voice { announcer.say(runPhrase(run, withTurns: Settings.voiceTurns)) }
+        leftAt = nil
+        let isRecord = record > 0 && run.maxSpeed > record
+        if isRecord { record = run.maxSpeed }
+        if Settings.voice { announcer.say(runPhrase(run, withTurns: Settings.voiceTurns, record: isRecord)) }
     }
 }

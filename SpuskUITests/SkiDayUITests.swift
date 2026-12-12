@@ -75,6 +75,29 @@ final class SkiDayUITests: XCTestCase {
         let share = app.buttons["Отправить GPX"]
         XCTAssertTrue(share.waitForExistence(timeout: 5))
         shot("7-session")
+
+        // the same day as a table, on the map and as charts
+        app.buttons["Таблица"].tap()
+        XCTAssertTrue(app.staticTexts["Σ"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["время"].exists)
+        shot("10-table")
+        app.buttons["Карта"].tap()
+        XCTAssertTrue(app.staticTexts["подъём"].waitForExistence(timeout: 10))
+        sleep(6) // the map loads
+        shot("11-map")
+        app.buttons["График"].tap()
+        XCTAssertTrue(app.staticTexts["Высота, м"].waitForExistence(timeout: 5))
+        shot("12-chart")
+        app.buttons["Спуски"].tap()
+
+        // a run that should not count goes away and comes back
+        app.staticTexts["Спуск 2"].press(forDuration: 1.5)
+        app.buttons["Не считать спуск"].tap()
+        XCTAssertTrue(app.staticTexts["1 спуск"].waitForExistence(timeout: 5))
+        shot("13-removed")
+        app.buttons["Вернуть убранные спуски: 1"].tap()
+        XCTAssertTrue(app.staticTexts["2 спуска"].waitForExistence(timeout: 5))
+
         share.tap()
         sleep(4)
         shot("8-share")
@@ -82,6 +105,19 @@ final class SkiDayUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["Начать запись"].waitForExistence(timeout: 10))
         shot("9-history")
+
+        app.buttons["season"].tap()
+        XCTAssertTrue(app.staticTexts["1 день"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Рекорды"].exists)
+        XCTAssertTrue(app.staticTexts["дата"].exists)
+        shot("14-season")
+        app.navigationBars.buttons.firstMatch.tap()
+
+        // iOS shows its own window to pick the files
+        app.buttons["Импорт"].tap()
+        sleep(4)
+        shot("15-import")
+        XCTAssertFalse(app.buttons["Начать запись"].isHittable, "the file picker covers the screen")
     }
 
     /// Heights are parts of the screen.
