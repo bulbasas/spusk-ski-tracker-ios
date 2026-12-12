@@ -33,6 +33,7 @@ struct ProfileCharts: View {
             }
         }
         .chartYScale(domain: (low - margin)...(high + margin))
+        .environment(\.locale, Locale(identifier: "ru_RU")) // the axes speak Russian like the rest of the app
         .frame(height: 150)
     }
 }
