@@ -78,7 +78,7 @@ private struct RunPage: View {
                 .overlay(alignment: .topTrailing) { caption("макс.").padding(.trailing, 12) } // clear of the page dots
             Big(text: run.map { Format.speed($0.avg) } ?? Big.none, color: .speed)
                 .accessibilityIdentifier("avg")
-                .overlay(alignment: .topTrailing) { caption("средняя").padding(.trailing, 12) }
+                .overlay(alignment: .topTrailing) { caption("сред.").padding(.trailing, 12) } // "средняя" runs into the digits on a 40 mm watch
             caption(run.map { "за день \(Format.speed($0.dayMax)) км/ч" } ?? "Спусков ещё не было")
                 .accessibilityIdentifier("day")
         }
