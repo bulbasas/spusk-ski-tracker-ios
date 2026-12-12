@@ -6,10 +6,12 @@ import UniformTypeIdentifiers
 struct StartScreen: View {
     @Environment(Recorder.self) private var recorder
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scene
     @AppStorage("voice") private var voice = false
     @AppStorage("voiceTurns") private var voiceTurns = false
     @State private var sessions: [Session] = []
     @State private var announcer = Announcer()
+    @State private var hasVoice = true // until the phone says otherwise
     @State private var importing = false
     @State private var imported: Int?
 
@@ -31,7 +33,7 @@ struct StartScreen: View {
                     .accessibilityIdentifier("voice")
                     if voice {
                         Toggle("И число поворотов", isOn: $voiceTurns)
-                        if Announcer.hasVoice {
+                        if hasVoice {
                             Button("Проверить голос", action: testVoice)
                         } else {
                             Text("В телефоне нет русского голоса. Скачайте его в «Настройках»: «Универсальный доступ», «Устный контент», «Голоса».")
@@ -81,6 +83,9 @@ struct StartScreen: View {
         .background(.black)
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { sessions = Sessions.list() }
+        // again when the user comes back from the settings, where a voice can be downloaded
+        .onChange(of: voice, initial: true) { checkVoice() }
+        .onChange(of: scene) { if scene == .active { checkVoice() } }
         .fileImporter(isPresented: $importing, allowedContentTypes: Self.tracks, allowsMultipleSelection: true) { picked in
             guard case .success(let files) = picked else { return }
             imported = Sessions.add(files)
@@ -127,6 +132,10 @@ struct StartScreen: View {
 
     private func openSettings() {
         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+    }
+
+    private func checkVoice() {
+        if voice { Announcer.lookUp { hasVoice = $0 } }
     }
 
     private func testVoice() {

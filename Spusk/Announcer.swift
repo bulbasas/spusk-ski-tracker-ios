@@ -13,10 +13,28 @@ final class Announcer: NSObject, AVSpeechSynthesizerDelegate {
         synthesizer.delegate = self
     }
 
-    static var hasVoice: Bool { AVSpeechSynthesisVoice(language: "ru-RU") != nil }
+    // Looking a voice up waits for the speech service of iOS: a moment on a phone, over a minute on a
+    // busy simulator, and the screen froze meanwhile. So it is looked up on a background queue and kept;
+    // these two are read and written on the main thread only. The start screen looks it up when the voice
+    // is on, so it is known before the first run; otherwise `say` looks it up as before.
+    private static var russian: AVSpeechSynthesisVoice?
+    private static var checked = false
+
+    /// Looks the voice up again, as the user may have downloaded one, and tells on the main thread
+    /// whether the phone has a Russian voice.
+    static func lookUp(then done: @escaping (Bool) -> Void = { _ in }) {
+        DispatchQueue.global(qos: .utility).async {
+            let voice = pick()
+            DispatchQueue.main.async {
+                russian = voice
+                checked = true
+                done(voice != nil)
+            }
+        }
+    }
 
     /// The usual Russian voice, or a better one if the user has downloaded it.
-    private static var voice: AVSpeechSynthesisVoice? {
+    private static func pick() -> AVSpeechSynthesisVoice? {
         let usual = AVSpeechSynthesisVoice(language: "ru-RU")
         let better = AVSpeechSynthesisVoice.speechVoices().filter {
             $0.language == "ru-RU" && $0.quality.rawValue > (usual?.quality.rawValue ?? 0)
@@ -36,7 +54,7 @@ final class Announcer: NSObject, AVSpeechSynthesizerDelegate {
         }
         synthesizer.stopSpeaking(at: .immediate)
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = Self.voice
+        utterance.voice = Self.checked ? Self.russian : Self.pick()
         synthesizer.speak(utterance)
     }
 
