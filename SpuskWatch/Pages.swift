@@ -75,10 +75,10 @@ private struct RunPage: View {
             // the labels stand over the small tenths, so the numbers get the whole height
             Big(text: run.map { Format.speed($0.max) } ?? Big.none, color: .speed)
                 .accessibilityIdentifier("max")
-                .overlay(alignment: .topTrailing) { caption("макс.") }
+                .overlay(alignment: .topTrailing) { caption("макс.").padding(.trailing, 12) } // clear of the page dots
             Big(text: run.map { Format.speed($0.avg) } ?? Big.none, color: .speed)
                 .accessibilityIdentifier("avg")
-                .overlay(alignment: .topTrailing) { caption("средняя") }
+                .overlay(alignment: .topTrailing) { caption("средняя").padding(.trailing, 12) }
             caption(run.map { "за день \(Format.speed($0.dayMax)) км/ч" } ?? "Спусков ещё не было")
                 .accessibilityIdentifier("day")
         }
@@ -86,7 +86,7 @@ private struct RunPage: View {
     }
 }
 
-/// A number as large as its place allows: 47 with ,3 at half the size, in narrow digits to be higher.
+/// A number as large as its place allows: 47 with ,3 at half the size.
 private struct Big: View {
     let text: String
     let color: Color
@@ -101,8 +101,7 @@ private struct Big: View {
             Text("\(Text(String(text[..<comma])))\(tenths)")
                 .font(.system(size: size, weight: .semibold))
                 .monospacedDigit()
-                .fontWidth(.condensed)
-                .foregroundStyle(color)
+                .foregroundStyle(text == Self.none ? .dim : color)
                 .lineLimit(1)
                 .minimumScaleFactor(0.1)
                 .frame(width: area.size.width, height: area.size.height)

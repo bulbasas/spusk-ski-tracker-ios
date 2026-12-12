@@ -42,7 +42,8 @@ jobs:
           watches=$(xcrun simctl list devices available | grep "Apple Watch")
           echo "$watches"
           for size in 40mm Ultra; do
-            id=$(grep -m1 "$size" <<< "$watches" | grep -oE "[0-9A-F-]{36}")
+            xcrun simctl shutdown all # one simulator at a time, or the runner is too slow to open the app
+            id=$(grep "$size" <<< "$watches" | tail -n 1 | grep -oE "[0-9A-F-]{36}") # of the newest watchOS
             xcodebuild test -project Spusk.xcodeproj -scheme SpuskWatch -destination "platform=watchOS Simulator,id=$id" \
               -derivedDataPath build/dd -resultBundlePath "build/watch-$size.xcresult" | tee -a build.log | xcbeautify --renderer github-actions
           done
