@@ -16,7 +16,7 @@ final class WatchUITests: XCTestCase {
         XCTAssertEqual(text("status"), "км/ч")
         shot("watch-1-speed")
 
-        app.swipeUp()
+        turnThePage()
         XCTAssertEqual(text("max"), "52,6")
         XCTAssertEqual(text("avg"), "38,1")
         XCTAssertEqual(text("day"), "за день 61,0 км/ч")
@@ -34,7 +34,7 @@ final class WatchUITests: XCTestCase {
         launch("none")
         XCTAssertTrue(app.staticTexts["Начните запись на iPhone"].waitForExistence(timeout: 20))
         shot("watch-4-idle")
-        app.swipeUp()
+        turnThePage()
         XCTAssertEqual(text("day"), "Спусков ещё не было")
         XCTAssertEqual(text("max"), "—")
         shot("watch-5-no-runs")
@@ -43,6 +43,13 @@ final class WatchUITests: XCTestCase {
     private func launch(_ demo: String) {
         app.launchArguments = ["-demo", demo]
         app.launch()
+    }
+
+    /// An app that has just been opened may lose the first swipe.
+    private func turnThePage() {
+        for _ in 0..<3 where !app.staticTexts["day"].waitForExistence(timeout: 3) {
+            app.swipeUp()
+        }
     }
 
     private func text(_ id: String) -> String {

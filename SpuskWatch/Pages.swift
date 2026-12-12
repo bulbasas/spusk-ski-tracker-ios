@@ -72,12 +72,13 @@ private struct RunPage: View {
     var body: some View {
         let run = phone.state.flatMap { $0.run > 0 ? $0 : nil }
         VStack(spacing: 0) {
-            caption("максимальная")
+            // the labels stand over the small tenths, so the numbers get the whole height
             Big(text: run.map { Format.speed($0.max) } ?? Big.none, color: .speed)
                 .accessibilityIdentifier("max")
-            caption("средняя")
+                .overlay(alignment: .topTrailing) { caption("макс.") }
             Big(text: run.map { Format.speed($0.avg) } ?? Big.none, color: .speed)
                 .accessibilityIdentifier("avg")
+                .overlay(alignment: .topTrailing) { caption("средняя") }
             caption(run.map { "за день \(Format.speed($0.dayMax)) км/ч" } ?? "Спусков ещё не было")
                 .accessibilityIdentifier("day")
         }
@@ -85,7 +86,7 @@ private struct RunPage: View {
     }
 }
 
-/// A number as large as its place allows: 47 with ,3 at half the size.
+/// A number as large as its place allows: 47 with ,3 at half the size, in narrow digits to be higher.
 private struct Big: View {
     let text: String
     let color: Color
@@ -95,12 +96,12 @@ private struct Big: View {
     var body: some View {
         GeometryReader { area in
             let size = area.size.height * 1.15 // digits are 0.7 of the font size high
-            let parts = text.split(separator: ",", maxSplits: 1)
-            let whole = Text(parts[0])
-            let tenths = Text(parts.count > 1 ? ",\(parts[1])" : "").font(.system(size: size / 2, weight: .semibold))
-            Text("\(whole)\(tenths)")
+            let comma = text.firstIndex(of: ",") ?? text.endIndex
+            let tenths = Text(String(text[comma...])).font(.system(size: size / 2, weight: .semibold))
+            Text("\(Text(String(text[..<comma])))\(tenths)")
                 .font(.system(size: size, weight: .semibold))
                 .monospacedDigit()
+                .fontWidth(.condensed)
                 .foregroundStyle(color)
                 .lineLimit(1)
                 .minimumScaleFactor(0.1)
@@ -112,7 +113,7 @@ private struct Big: View {
     }
 }
 
-/// A small line under or over a number.
+/// A small line next to a number.
 private func caption(_ text: String, _ color: Color = .dim) -> some View {
     Text(text)
         .font(.system(size: 16, weight: .medium).monospacedDigit())
@@ -127,8 +128,10 @@ private extension View {
         frame(maxWidth: .infinity, maxHeight: .infinity)
             .navigationTitle { Text(title).foregroundStyle(color) }
             .containerBackground(for: .tabView) {
-                RadialGradient(colors: [Color.speed.opacity(0.3), .clear], center: .topLeading, startRadius: 0, endRadius: 260)
-                    .background(.black)
+                RadialGradient(
+                    colors: [Color.speed.opacity(0.3), .clear], center: .topLeading, startRadius: 0, endRadius: 260
+                )
+                .background(.black)
             }
     }
 }
