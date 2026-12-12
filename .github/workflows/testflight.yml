@@ -17,7 +17,7 @@ concurrency: testflight
 jobs:
   upload:
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-26
+    runs-on: xcode-27
     environment: testflight
     timeout-minutes: 60
     defaults:
@@ -27,6 +27,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      # Xcode 27.2 and not the image's default 27.1: the same as the tests use.
+      # Apple takes uploads only from the iOS 27 SDK from April 2027 (ITMS-90725).
+      - run: sudo xcode-select -s /Applications/Xcode_27.2.app && xcodebuild -version
       - run: swift test --package-path SpuskCore
       - run: brew install xcodegen
       - name: Build, sign, upload

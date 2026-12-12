@@ -16,20 +16,25 @@ concurrency:
 
 jobs:
   test:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60
     defaults:
       run:
         shell: bash -eo pipefail {0}
     steps:
       - uses: actions/checkout@v4
+      # Xcode 27.2 and not the image's default 27.1: its simulators are the newest ones on the image, which the steps below pick.
+      # Apple takes uploads only from the iOS 27 SDK from April 2027 (ITMS-90725).
+      - run: sudo xcode-select -s /Applications/Xcode_27.2.app && xcodebuild -version
       - name: Algorithms
         run: swift test --package-path SpuskCore
       - run: brew install xcodegen && xcodegen generate
       - name: Ski day in the simulator
         run: |
-          xcrun simctl boot "iPhone 17"
-          xcodebuild test -project Spusk.xcodeproj -scheme Spusk -destination "platform=iOS Simulator,name=iPhone 17" \
+          # The image has an iPhone 17 for every iOS: the newest one, which the selected Xcode runs.
+          id=$(xcrun simctl list devices available | grep -E "^ +iPhone 17 \(" | tail -n 1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$id"
+          xcodebuild test -project Spusk.xcodeproj -scheme Spusk -destination "platform=iOS Simulator,id=$id" \
             -derivedDataPath build/dd -resultBundlePath build/tests.xcresult | tee build.log | xcbeautify --renderer github-actions
       - name: What the app wrote to the log
         if: always()

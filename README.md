@@ -72,7 +72,7 @@ iOS не запускает закрытое приложение сама. Ес
 - **tests** запускается на каждый push: тесты алгоритмов (`swift test`), лыжный день в симуляторе iPhone, страницы часов в симуляторах Apple Watch и сборка обоих приложений для устройств без подписи. Снимки экранов лежат в артефакте `tests`.
 - **testflight** запускается вручную из `main`: сборка, подпись и отправка в TestFlight через fastlane. Приложение для часов лежит внутри приложения для iPhone.
 
-На Mac: `brew install xcodegen && xcodegen generate`, затем откройте `Spusk.xcodeproj`. Нужен Xcode 26.
+На Mac: `brew install xcodegen && xcodegen generate`, затем откройте `Spusk.xcodeproj`. Нужен Xcode 27.
 
 ### Своя копия в TestFlight
 
