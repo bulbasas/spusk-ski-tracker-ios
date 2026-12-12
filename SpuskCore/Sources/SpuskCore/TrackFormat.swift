@@ -37,4 +37,45 @@ public enum TrackFormat {
         }
         return out + "</trkseg></trk></gpx>\n"
     }
+
+    /// A track of another app. GPX has no speed: it is the distance from the previous point over the time.
+    /// Points without a time are skipped.
+    public static func fromGPX(_ text: String) -> [Sample] {
+        var out: [Sample] = []
+        for point in text.components(separatedBy: "<trkpt").dropFirst() {
+            guard let lat = attribute("lat", point), let lon = attribute("lon", point),
+                  let time = tag("time", point).flatMap(date) else { continue }
+            let alt = tag("ele", point).flatMap { Double($0) } ?? 0
+            var s = Sample(t: time.ms, lat: lat, lon: lon, alt: alt, baro: nil, speed: 0, acc: 10, turns: 0)
+            if let last = out.last {
+                if s.t <= last.t { continue }
+                s.speed = haversine(last, s) / (Double(s.t - last.t) / 1000)
+            }
+            out.append(s)
+        }
+        return out
+    }
+
+    private static func attribute(_ name: String, _ point: String) -> Double? {
+        guard let found = point.range(of: name + "=") else { return nil }
+        return Double(point[found.upperBound...].dropFirst().prefix { $0 != "\"" && $0 != "'" })
+    }
+
+    private static func tag(_ name: String, _ point: String) -> String? {
+        guard let open = point.range(of: "<\(name)>"),
+              let close = point.range(of: "</\(name)>", range: open.upperBound..<point.endIndex) else { return nil }
+        return point[open.upperBound..<close.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// 2026-12-12T09:30:00Z, with or without parts of a second.
+    private static func date(_ text: String) -> Date? {
+        let f = ISO8601DateFormatter()
+        if let date = f.date(from: text) { return date }
+        f.formatOptions.insert(.withFractionalSeconds)
+        return f.date(from: text)
+    }
+}
+
+extension Date {
+    var ms: Int64 { Int64((timeIntervalSince1970 * 1000).rounded()) }
 }

@@ -76,6 +76,12 @@ final class SkiDay {
         return self
     }
 
+    /// A car or a bus.
+    @discardableResult func drive(_ seconds: Int, speed: Double, climb: Double = 0) -> SkiDay {
+        for _ in 0..<seconds { step(speed, climb: climb) }
+        return self
+    }
+
     /// `turns` full left or right arcs of +-45 degrees, evenly over the run.
     @discardableResult func run(_ vertical: Double, _ seconds: Int, _ speed: Double, turns: Int = 0) -> SkiDay {
         let w = Double.pi * Double(turns) / Double(seconds)
