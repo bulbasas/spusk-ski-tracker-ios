@@ -33,7 +33,7 @@ jobs:
         run: |
           # The image has an iPhone 17 for every iOS: the newest one, which the selected Xcode runs.
           id=$(xcrun simctl list devices available | grep -E "^ +iPhone 17 \(" | tail -n 1 | grep -oE "[0-9A-F-]{36}")
-          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id" -b # booted to the end: an app launched earlier may be refused
           xcodebuild test -project Spusk.xcodeproj -scheme Spusk -destination "platform=iOS Simulator,id=$id" \
             -derivedDataPath build/dd -resultBundlePath build/tests.xcresult | tee build.log | xcbeautify --renderer github-actions
       - name: What the app wrote to the log
@@ -49,6 +49,7 @@ jobs:
           for size in 40mm Ultra; do
             xcrun simctl shutdown all # one simulator at a time, or the runner is too slow to open the app
             id=$(grep "$size" <<< "$watches" | tail -n 1 | grep -oE "[0-9A-F-]{36}") # of the newest watchOS
+            xcrun simctl bootstatus "$id" -b
             xcodebuild test -project Spusk.xcodeproj -scheme SpuskWatch -destination "platform=watchOS Simulator,id=$id" \
               -derivedDataPath build/dd -resultBundlePath "build/watch-$size.xcresult" | tee -a build.log | xcbeautify --renderer github-actions
           done

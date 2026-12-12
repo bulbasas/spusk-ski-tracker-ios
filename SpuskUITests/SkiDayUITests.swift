@@ -38,7 +38,7 @@ final class SkiDayUITests: XCTestCase {
         shot("3-run")
         ride(15, speed: 0, climb: 0)
         ride(25, speed: 5, climb: 2.5)
-        XCTAssertEqual(title.label, "Спуск 1 · последний")
+        expectTitle("Спуск 1 · последний")
         XCTAssertEqual(try main(), 43.2, accuracy: 2)
         shot("4-lift")
 
@@ -50,7 +50,7 @@ final class SkiDayUITests: XCTestCase {
         ride(25, speed: 5, climb: 2.5)
         app.activate()
         XCTAssertTrue(title.waitForExistence(timeout: 10))
-        XCTAssertEqual(title.label, "Спуск 2 · последний")
+        expectTitle("Спуск 2 · последний")
         XCTAssertEqual(try main(), 72, accuracy: 4)
 
         app.staticTexts["максимальная"].tap()
@@ -67,7 +67,7 @@ final class SkiDayUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(title.waitForExistence(timeout: 10), "the recording goes on")
         ride(3, speed: 5, climb: 2)
-        XCTAssertEqual(title.label, "Спуск 2 · последний")
+        expectTitle("Спуск 2 · последний")
 
         app.buttons["Закончить"].tap()
         app.alerts.buttons["Закончить"].tap()
@@ -127,6 +127,14 @@ final class SkiDayUITests: XCTestCase {
     }
 
     private var title: XCUIElement { app.staticTexts["title"] }
+
+    /// The screen follows the recorder within a moment, later on a busy runner. Not over 6 s:
+    /// after 10 s without a fix the title says that the GPS is lost.
+    private func expectTitle(_ text: String) {
+        let shown = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", text), object: title)
+        _ = XCTWaiter.wait(for: [shown], timeout: 6)
+        XCTAssertEqual(title.label, text)
+    }
 
     private func main() throws -> Double {
         try XCTUnwrap(Double(app.staticTexts["main"].label.replacingOccurrences(of: ",", with: ".")))
