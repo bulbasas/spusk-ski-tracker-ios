@@ -47,10 +47,14 @@ enum Format {
     }
 }
 
-extension TrackState {
-    var title: String {
-        if let current { return "Спуск \(current.number) · сейчас" }
-        if !runs.isEmpty { return "Спуск \(runs.count) · последний" }
-        return phase == .lift ? "Подъём" : "Спусков ещё не было"
+extension Int64 {
+    static var nowMs: Int64 { Date.now.ms }
+}
+
+extension Date {
+    var ms: Int64 { Int64(timeIntervalSince1970 * 1000) }
+
+    init(ms: Int64) {
+        self.init(timeIntervalSince1970: Double(ms) / 1000)
     }
 }

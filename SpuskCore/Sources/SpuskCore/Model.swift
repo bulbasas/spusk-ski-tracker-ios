@@ -23,7 +23,7 @@ public struct Sample: Equatable {
     }
 }
 
-public enum Phase { case idle, run, lift }
+public enum Phase: Int { case idle, run, lift }
 
 public struct RunStats: Codable, Equatable, Identifiable {
     public var number: Int

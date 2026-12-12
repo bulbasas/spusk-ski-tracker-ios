@@ -5,7 +5,7 @@ import PackageDescription
 // The same algorithms as `core` in the Android app, https://github.com/bulbasas/spusk-ski-tracker: change both.
 let package = Package(
     name: "SpuskCore",
-    platforms: [.iOS(.v17), .macOS(.v14)],
+    platforms: [.iOS(.v17), .macOS(.v14), .watchOS(.v10)],
     products: [.library(name: "SpuskCore", targets: ["SpuskCore"])],
     targets: [
         .target(name: "SpuskCore"),

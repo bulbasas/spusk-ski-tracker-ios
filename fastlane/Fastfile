@@ -1,4 +1,4 @@
-# Builds the iPhone app, signs it and sends it to TestFlight. Runs in .github/workflows/testflight.yml.
+# Builds the iPhone app with the watch app inside, signs both and sends it to TestFlight. Runs in .github/workflows/testflight.yml.
 # Everything secret comes from the GitHub environment "testflight"; nothing of it is in the repository.
 default_platform(:ios)
 
@@ -6,6 +6,7 @@ platform :ios do
   lane :beta do
     setup_ci # a temporary keychain that lives as long as the runner
     id = "app.spusk"
+    targets = { "Spusk" => id, "SpuskWatch" => "#{id}.watchkitapp" }
     team = ENV.fetch("APPLE_TEAM_ID")
 
     key = app_store_connect_api_key(
@@ -19,20 +20,23 @@ platform :ios do
       keychain_name: ENV["MATCH_KEYCHAIN_NAME"],
       keychain_password: ENV["MATCH_KEYCHAIN_PASSWORD"],
     )
-    # The App Store profile: downloads it, creates it the first time.
-    get_provisioning_profile(api_key: key, app_identifier: id, cert_id: ENV.fetch("DIST_CERT_ID"))
-    profile = lane_context[SharedValues::SIGH_NAME]
-
     sh("xcodegen", "generate", "--spec", "../project.yml")
-    update_code_signing_settings(
-      path: "Spusk.xcodeproj", targets: ["Spusk"], team_id: team, bundle_identifier: id,
-      use_automatic_signing: false, code_sign_identity: "Apple Distribution", profile_name: profile,
-    )
+    # An App Store profile for each app. Made anew every time: a profile becomes invalid when a capability
+    # of its App ID changes, as when HealthKit was switched on.
+    profiles = targets.to_h do |target, bundle|
+      get_provisioning_profile(api_key: key, app_identifier: bundle, cert_id: ENV.fetch("DIST_CERT_ID"), force: true)
+      profile = lane_context[SharedValues::SIGH_NAME]
+      update_code_signing_settings(
+        path: "Spusk.xcodeproj", targets: [target], team_id: team, bundle_identifier: bundle,
+        use_automatic_signing: false, code_sign_identity: "Apple Distribution", profile_name: profile,
+      )
+      [bundle, profile]
+    end
     build_app(
       project: "Spusk.xcodeproj", scheme: "Spusk", output_directory: "build", output_name: "Spusk.ipa",
       xcargs: "CURRENT_PROJECT_VERSION=#{ENV.fetch("BUILD_NUMBER")}",
       export_method: "app-store",
-      export_options: { signingStyle: "manual", provisioningProfiles: { id => profile }, manageAppVersionAndBuildNumber: false },
+      export_options: { signingStyle: "manual", provisioningProfiles: profiles, manageAppVersionAndBuildNumber: false },
     )
     # Waits until Apple has processed the build: after that internal testers can install it.
     upload_to_testflight(api_key: key, app_identifier: id, ipa: "build/Spusk.ipa", changelog: ENV["CHANGELOG"])

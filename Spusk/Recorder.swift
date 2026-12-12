@@ -18,17 +18,20 @@ struct TrackState {
     /// The run on the screen: the one going on now, otherwise the last one.
     var shown: RunStats? { current ?? runs.last }
     var allRuns: [RunStats] { runs + (current.map { [$0] } ?? []) }
-}
 
-extension Int64 {
-    static var nowMs: Int64 { Date.now.ms }
-}
+    var title: String {
+        if let current { return "Спуск \(current.number) · сейчас" }
+        if !runs.isEmpty { return "Спуск \(runs.count) · последний" }
+        return phase == .lift ? "Подъём" : "Спусков ещё не было"
+    }
 
-extension Date {
-    var ms: Int64 { Int64(timeIntervalSince1970 * 1000) }
-
-    init(ms: Int64) {
-        self.init(timeIntervalSince1970: Double(ms) / 1000)
+    /// The same for the watch.
+    func forWatch(recording: Bool) -> WatchState {
+        WatchState(
+            recording: recording, at: .nowMs, phase: phase, speed: .nowMs - lastFixAt < 5000 ? speed : nil,
+            run: shown?.number ?? 0, going: current != nil, avg: shown?.avgSpeed ?? 0, max: shown?.maxSpeed ?? 0,
+            dayMax: allRuns.map(\.maxSpeed).max() ?? 0
+        )
     }
 }
 
@@ -52,6 +55,8 @@ final class Recorder: NSObject, CLLocationManagerDelegate {
     @ObservationIgnored private let motion = CMMotionManager()
     @ObservationIgnored private let altimeter = CMAltimeter()
     @ObservationIgnored private let announcer = Announcer()
+    @ObservationIgnored private let watch = WatchLink()
+    @ObservationIgnored private var watchTimer: Timer?
     @ObservationIgnored private var askedPermission = false
 
     @ObservationIgnored private var file: URL?
@@ -144,6 +149,11 @@ final class Recorder: NSObject, CLLocationManagerDelegate {
         }
         Sessions.active = file
         state = withRuns(new)
+        watch.open()
+        // By a timer, not with every fix: the watch must also learn that GPS is lost.
+        watchTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [unowned self] _ in
+            if let state { watch.send(state.forWatch(recording: true)) }
+        }
 
         locations.allowsBackgroundLocationUpdates = true
         locations.showsBackgroundLocationIndicator = true
@@ -169,7 +179,9 @@ final class Recorder: NSObject, CLLocationManagerDelegate {
     }
 
     func stop() {
-        guard state != nil, let file else { return }
+        guard let state, let file else { return }
+        watchTimer?.invalidate()
+        watch.send(state.forWatch(recording: false))
         locations.stopUpdatingLocation()
         locations.allowsBackgroundLocationUpdates = false
         altimeter.stopRelativeAltitudeUpdates()
@@ -179,7 +191,7 @@ final class Recorder: NSObject, CLLocationManagerDelegate {
         Sessions.active = nil
         finished = Sessions.summarize(file)
         if finished == nil { try? FileManager.default.removeItem(at: file) } // not a single GPS fix
-        state = nil
+        self.state = nil
     }
 
     // MARK: - Sensors

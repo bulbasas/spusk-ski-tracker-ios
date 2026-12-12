@@ -1,6 +1,7 @@
 # Made by XcodeGen, Xcode and fastlane
 *.xcodeproj/
 Spusk/Info.plist
+SpuskWatch/Info.plist
 build/
 .build/
 .swiftpm/

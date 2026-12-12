@@ -1,4 +1,4 @@
-# The algorithms, then a simulated ski day in the simulator. No signing, no secrets.
+# The algorithms, a simulated ski day in the iPhone simulator, the watch app in watch simulators. No signing, no secrets.
 name: tests
 
 on:
@@ -17,7 +17,7 @@ concurrency:
 jobs:
   test:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash -eo pipefail {0}
@@ -36,6 +36,30 @@ jobs:
         run: |
           xcrun simctl spawn booted log show --last 15m --info --style compact --predicate 'subsystem == "app.spusk"' | tail -n 60 || true
           xcrun xcresulttool export attachments --path build/tests.xcresult --output-path build/screens || true
+      # The simulator has no iPhone, so the app shows a sample. On the smallest and on the largest screen.
+      - name: Watch app in the simulator
+        run: |
+          watches=$(xcrun simctl list devices available | grep "Apple Watch")
+          echo "$watches"
+          for size in 40mm Ultra; do
+            id=$(grep -m1 "$size" <<< "$watches" | grep -oE "[0-9A-F-]{36}")
+            xcodebuild test -project Spusk.xcodeproj -scheme SpuskWatch -destination "platform=watchOS Simulator,id=$id" \
+              -derivedDataPath build/dd -resultBundlePath "build/watch-$size.xcresult" | tee -a build.log | xcbeautify --renderer github-actions
+          done
+      - name: Watch screenshots
+        if: always()
+        run: |
+          for size in 40mm Ultra; do
+            xcrun xcresulttool export attachments --path "build/watch-$size.xcresult" --output-path "build/screens/watch-$size" || true
+          done
+      # What TestFlight will get, without the signing: both apps for real devices, the watch app inside.
+      - name: Archive for devices
+        run: |
+          xcodebuild archive -project Spusk.xcodeproj -scheme Spusk -destination "generic/platform=iOS" \
+            -derivedDataPath build/dd -archivePath build/Spusk.xcarchive CODE_SIGNING_ALLOWED=NO | tee -a build.log | xcbeautify --renderer github-actions
+          ls build/Spusk.xcarchive/Products/Applications
+          plutil -p build/Spusk.xcarchive/Products/Applications/Spusk.app/Watch/SpuskWatch.app/Info.plist
+          lipo -archs build/Spusk.xcarchive/Products/Applications/Spusk.app/Watch/SpuskWatch.app/SpuskWatch
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -316,4 +316,20 @@ final class CoreTests: XCTestCase {
         near(1500.5, other[0].alt, 1e-6)
         near(6.35, other[1].speed, 0.05)   // 11.1 m in 1.75 s
     }
+
+    func testWatchMessage() throws {
+        let state = WatchState(
+            recording: true, at: 1_797_067_800_250, phase: .lift, speed: 13.14, run: 3, going: false,
+            avg: 10.58, max: 14.6, dayMax: 17
+        )
+        // WatchConnectivity carries the message as a property list
+        let data = try PropertyListSerialization.data(fromPropertyList: state.message, format: .binary, options: 0)
+        let received = try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+        XCTAssertEqual(WatchState(message: received), state)
+
+        let noFix = WatchState(recording: true, at: 5)
+        XCTAssertNil(noFix.message["speed"])
+        XCTAssertEqual(WatchState(message: noFix.message), noFix)
+        XCTAssertNil(WatchState(message: ["recording": true]))
+    }
 }
