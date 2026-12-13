@@ -7,11 +7,11 @@ and `### ru`. Only what a person notices goes here, not technical work. The Andr
 ## 1.0 (6.1) — 2026-12-12
 
 ### en
-- On a small watch the "avg" label no longer runs into the numbers.
+- On a small watch the label "сред." (average) no longer runs into the numbers.
 - The start screen no longer hangs while the iPhone looks for the Russian voice.
 
 ### lt
-- Mažame laikrodyje užrašas „vid.“ nebeužlenda ant skaičių.
+- Mažame laikrodyje užrašas „сред.“ (vidutinis) nebeužeina ant skaičių.
 - Pradžios ekranas nebestringa, kol iPhone ieško rusiško balso.
 
 ### ru
@@ -61,14 +61,14 @@ and `### ru`. Only what a person notices goes here, not technical work. The Andr
 ## 1.0 (2.1) — 2026-12-11
 
 ### en
-- The first version for iPhone. A recording screen with five rows: speed, vertical drop, distance, turns and time. Any number can become the main one.
-- After each run the voice says its numbers, with the turns if you like.
+- The first version for iPhone, in Russian. A recording screen with five rows: speed, vertical drop, distance, turns and time. Any number can become the main one.
+- After each run the voice says its numbers in Russian, with the turns if you like.
 - The gyroscope counts the turns. The recording goes on with the screen off.
 - History on the phone and export to GPX.
 
 ### lt
-- Pirmoji versija iPhone. Įrašymo ekranas su penkiomis eilutėmis: greitis, aukščio skirtumas, atstumas, posūkiai ir laikas. Bet kurį skaičių galima padaryti pagrindiniu.
-- Po kiekvieno nusileidimo balsas pasako jo skaičius, jei norite, ir posūkius.
+- Pirmoji versija iPhone, rusų kalba. Įrašymo ekranas su penkiomis eilutėmis: greitis, aukščio skirtumas, atstumas, posūkiai ir laikas. Bet kurį skaičių galima padaryti pagrindiniu.
+- Po kiekvieno nusileidimo balsas rusiškai pasako jo skaičius, jei norite, ir posūkius.
 - Posūkius skaičiuoja giroskopas. Įrašas vyksta užgesus ekranui.
 - Istorija telefone ir eksportas į GPX.
 
